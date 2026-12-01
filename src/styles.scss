@@ -233,7 +233,6 @@ ux-dialog>ux-dialog-header>button {
     .popover.help-popover {
         width: 320px;
         max-width: 320px !important;
-        pointer-events: none;
     }
 }
 
@@ -359,6 +358,12 @@ ul.nav > li > a {
 }
 .font-size-180 {
     font-size: 180%;
+}
+
+// Saved rich text may contain fixed font sizes that otherwise ignore the reader's setting.
+.reading-content [style*="font-size"],
+.reading-content font[size] {
+    font-size: inherit !important;
 }
 
 button.btn-framed {

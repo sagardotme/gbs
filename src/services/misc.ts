@@ -2,6 +2,7 @@ import { autoinject, noView, singleton } from "aurelia-framework";
 import { MemberGateway } from "./gateway";
 import { I18N } from "aurelia-i18n";
 import environment from "../environment";
+import { absolute_share_url } from "./share-url";
 
 @autoinject()
 @singleton()
@@ -12,6 +13,10 @@ export class Misc {
     crc_table;
     storage = {};
     _url_shortcut = null;
+    url_shortcut_target = null;
+    url_shortcut_loading = false;
+    active_photo_share_url = null;
+    private shortcut_request_id = 0;
     recent_photo_ids = [];
 
     constructor(api: MemberGateway, i18n: I18N) {
@@ -297,21 +302,32 @@ export class Misc {
     }
 
     set url_shortcut(url) {
-        console.log("take shortcut for url ", url);
+        if (url && url === this.url_shortcut_target && (this._url_shortcut || this.url_shortcut_loading)) return;
+        const request_id = ++this.shortcut_request_id;
+        this.url_shortcut_target = url || null;
+        this._url_shortcut = null;
+        this.url_shortcut_loading = !!url;
         if (!url) {
-            this._url_shortcut = null;
             return;
         }
         this.api
             .call_server_post("default/get_shortcut", { url: url })
             .then((response) => {
+                if (request_id !== this.shortcut_request_id) return;
+                if (!response || typeof response.shortcut !== 'string' ||
+                    !response.shortcut.startsWith('/') || response.shortcut.startsWith('//')) {
+                    throw new Error('Unable to prepare share link');
+                }
                 let base_url = `${location.origin}`;
                 if (location.host == "localhost:9000") {
                     base_url = environment.baseURL; //for the development system
                 }
-                base_url = base_url.replace(/\/$/, '');
-                this._url_shortcut = base_url + response.shortcut;
-                console.log("shortcut in misc: ", this._url_shortcut);
+                this._url_shortcut = absolute_share_url(response.shortcut, base_url);
+                this.url_shortcut_loading = false;
+            })
+            .catch(() => {
+                if (request_id !== this.shortcut_request_id) return;
+                this.url_shortcut_loading = false;
             });
     }
 

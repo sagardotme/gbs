@@ -9,6 +9,12 @@ export function getOffset(el) {
     }
 }
 
+export function normalize_keywords(keywords): string[] {
+    if (typeof keywords === 'string') keywords = keywords.split(',');
+    if (!Array.isArray(keywords)) return [];
+    return keywords.filter(k => typeof k === 'string' && k.trim().length > 0);
+}
+
 export function highlight(html: String, keywords: Array<String>, whole_words) {
     if (!keywords) {
         return html;
@@ -52,14 +58,28 @@ export function copy_to_clipboard(text) {
     const hiddenElement: HTMLTextAreaElement = document.createElement('textarea');
     hiddenElement.style.display = 'none !important;';
     hiddenElement.innerText = text;
+    try {
+        document.body.appendChild(hiddenElement);
+        hiddenElement.select();
+        document.execCommand('SelectAll');
+        return document.execCommand('Copy');
+    } catch (error) {
+        return false;
+    } finally {
+        if (hiddenElement.parentNode) hiddenElement.parentNode.removeChild(hiddenElement);
+    }
+}
 
-    document.body.appendChild(hiddenElement);
-    hiddenElement.select();
-
-    document.execCommand('SelectAll');
-    document.execCommand('Copy');
-
-    document.body.removeChild(hiddenElement);
+export function copy_link_to_clipboard(text): Promise<boolean> {
+    if (copy_to_clipboard(text)) return Promise.resolve(true);
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            return navigator.clipboard.writeText(text).then(() => true, () => false);
+        }
+    } catch (error) {
+        return Promise.resolve(false);
+    }
+    return Promise.resolve(false);
 }
 
 function getLines(ctx, text, maxWidth) {

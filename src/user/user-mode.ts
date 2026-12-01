@@ -8,7 +8,8 @@ import { AddCustomer } from '../admin/add_customer';
 import { DialogService } from 'aurelia-dialog';
 import { MemberGateway } from '../services/gateway';
 import { Popup } from '../services/popups';
-import { copy_to_clipboard } from '../services/dom_utils';
+import { copy_link_to_clipboard } from '../services/dom_utils';
+import { absolute_share_url } from '../services/share-url';
 import { Customize } from '../admin/customize';
 import { EventAggregator } from 'aurelia-event-aggregator';
 import { I18N } from 'aurelia-i18n';
@@ -34,6 +35,7 @@ export class UserMode {
     locales = ['en', 'he'];
     isChangingLocale = false;
     current_url = "";
+    private share_request_id = 0;
     title = "";
     sharing_subject;
     ea;
@@ -60,10 +62,12 @@ export class UserMode {
     }
 
     calc_current_info() {
+        const request_id = ++this.share_request_id;
+        const active_photo = this.misc.active_photo_share_url;
         let shortcut = this.misc.url_shortcut;
+        if (active_photo && this.misc.url_shortcut_target !== active_photo) shortcut = null;
         console.log("shortcut in user mode ", shortcut);
         if (shortcut) {
-            copy_to_clipboard(shortcut);
             this.current_url = shortcut;
             return;
         }
@@ -72,23 +76,28 @@ export class UserMode {
             this.sharing_subject = encodeURIComponent(document.title);
         }, 4000);
 
-        let url = `${location.pathname}${location.hash}`
+        let url = this.misc.active_photo_share_url || `${location.pathname}${location.hash}`;
+        if (!this.misc.active_photo_share_url && /^#\/photos\/[^/]+\//.test(location.hash)) {
+            const photoUrl = new URL(url, location.origin);
+            const hashParts = photoUrl.hash.split('?');
+            const params = new URLSearchParams(hashParts[1] || '');
+            params.set('pop_full_photo', 'true');
+            photoUrl.hash = hashParts[0] + '?' + params.toString();
+            url = photoUrl.pathname + photoUrl.hash;
+        }
         this.current_url = null;
         this.title = document.title;
         this.api.call_server_post('default/get_shortcut', { url: url })
             .then(response => {
+                if (request_id !== this.share_request_id || active_photo !== this.misc.active_photo_share_url) return;
+                if (!response || typeof response.shortcut !== 'string' ||
+                    !response.shortcut.startsWith('/') || response.shortcut.startsWith('//')) return;
                 let base_url = `${location.origin}`;
                 if (location.host == "localhost:9000") {
                     base_url = environment.baseURL;  //for the development system
                 }
-                base_url = base_url.replace(/\/$/, '');
-                let shortcut = base_url + response.shortcut;
-                if (shortcut.includes('undefined')) {  //strange bug...
-                    shortcut = url;
-                }
-                copy_to_clipboard(shortcut);
-                this.current_url = shortcut;
-            });
+                this.current_url = absolute_share_url(response.shortcut, base_url);
+            }).catch(() => {});
 
     }
 
@@ -241,7 +250,22 @@ export class UserMode {
     }
 
     notify_link_copied() {
-        toastr.success("Link was copied")
+        if (this.misc.active_photo_share_url) {
+            if (this.misc.url_shortcut_target !== this.misc.active_photo_share_url || !this.misc.url_shortcut) {
+                toastr.info(this.i18n.tr('user.sharing.preparing-link'));
+                return false;
+            }
+            this.current_url = this.misc.url_shortcut;
+        }
+        if (!this.current_url) {
+            toastr.info(this.i18n.tr('user.sharing.preparing-link'));
+            return false;
+        }
+        copy_link_to_clipboard(this.current_url).then(copied => {
+            if (copied) toastr.success(this.i18n.tr('user.link-copied'));
+            else toastr.error(this.i18n.tr('user.sharing.copy-link-failed'));
+        });
+        return false;
     }
 
     change_advanced_options(adv_option) {

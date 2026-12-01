@@ -1,10 +1,9 @@
-import { bindable, inject, DOM, bindingMode, BindingEngine, computedFrom } from 'aurelia-framework';
+import { bindable, inject, DOM, bindingMode, computedFrom } from 'aurelia-framework';
 import { EventAggregator } from 'aurelia-event-aggregator';
 import { Theme } from '../../services/theme';
 import { Misc } from '../../services/misc';
 
-const WAIT = 50;
-@inject(DOM.Element, EventAggregator, BindingEngine, Theme, Misc)
+@inject(DOM.Element, EventAggregator, Theme, Misc)
 export class PhotoStripCustomElement {
     @bindable({ defaultBindingMode: bindingMode.twoWay }) slides = [];
     @bindable source;
@@ -15,14 +14,13 @@ export class PhotoStripCustomElement {
     @bindable fullscreen = false;
     @bindable ({ defaultBindingMode: bindingMode.twoWay }) move_to;
     @bindable ({ defaultBindingMode: bindingMode.twoWay }) restart;
-    prev_id;
+    private loaded_source;
+    private load_id = 0;
+    private strip_attached = false;
     element;
     width;
     modified_slide = null;
     eventAggregator;
-    bindingEngine: BindingEngine;
-    subscription;
-    ready_interval;
     slideShow;
     theme: Theme;
     misc: Misc;
@@ -39,76 +37,55 @@ export class PhotoStripCustomElement {
     // refs 
     slideList; // defined by element.ref in the html
 
-    constructor(element, eventAggregator: EventAggregator, bindingEngine, theme: Theme, misc: Misc) {
+    constructor(element, eventAggregator: EventAggregator, theme: Theme, misc: Misc) {
         this.element = element;
         this.eventAggregator = eventAggregator;
-        this.bindingEngine = bindingEngine;
         this.theme = theme;
         this.misc = misc;
     }
 
-    async ready(what) {
-        if (!this) {
-            return;
-        }
-        if (this.id != this.prev_id || this.restart) {
-            if (this.restart) {
-                this.restart = 0;
-                let target = this.slideList;
-                if (target && what == 'attached') {
-                    this.set_slide_position(0);
+    sourceChanged() {
+        if (!this.strip_attached || this.source === this.loaded_source) return;
+        this.loaded_source = this.source;
+        const load_id = ++this.load_id;
+        this.slides = [];
+        if (!this.source) return;
+        Promise.resolve(this.source).then(result => {
+            if (load_id !== this.load_id || !this.strip_attached) return;
+            const slides = result && Array.isArray(result.photo_list) ? result.photo_list : [];
+            this.slides = slides.filter(Boolean).map(slide => {
+                if (this.theme.rtltr === 'rtl' && slide.title && slide.title[0] !== '<') {
+                    return {...slide, title: '<span dir="rtl">' + slide.title + '</span>'};
                 }
-            }
-            this.source.then(result => {
-                let slides = result.photo_list;
-                for (let slide of slides) {
-                    if (this.theme.rtltr == "rtl" && slide.title && slide.title[0] != '<') {
-                        slide.title = '<span dir="rtl">' + slide.title + '</span>';
-                    }
-                }
-                this.start_slide_show(slides);
-                //this.misc.cache_images(slides);
-                if (this.calculate_widths()) {
-                	this.prev_id = this.id;
-                }
-                //this.shift_photos(0);
+                return slide;
             });
-
-            //await this.misc.sleep(2000);
-            let n = this.settings.slide_show;
-            if (n && !this.slideShow) {
-                this.slideShow = setInterval(() => this.auto_next_slide(), n * 10);
-                this.shift_photos(0);  //for the case of half empty carousel
-            }
-        }
-    }
-
-    async start_slide_show(slides) {
-        let n = this.calculate_covering_count(slides);
-        this.slides = slides.slice(0, n);
-        await this.misc.sleep(500);
-        this.slides = slides;
-        this.shift_photos(0);
+            requestAnimationFrame(() => {
+                if (load_id !== this.load_id || !this.strip_attached) return;
+                this.calculate_widths();
+                this.shift_photos(0);
+            });
+        }).catch(error => console.warn('Unable to load photo strip', error));
     }
 
     attached() {
         const elementRect = this.element.getBoundingClientRect();
         const left = elementRect.left + window.scrollX;
         this.width = elementRect.width;
-        this.subscription = this.bindingEngine.propertyObserver(this, 'id')
-            .subscribe(this.ready);
-        this.ready_interval = setInterval(() => this.ready('timer'), 100);
-        this.ready('attached');
+        this.strip_attached = true;
         if (! this.theme.is_desktop)
             this.height = Math.round(this.theme.height / 3);
         else this.height = 220;
         this.dispatch_height_change();
+        this.sourceChanged();
+        const n = this.settings.slide_show;
+        if (n) this.slideShow = setInterval(() => this.auto_next_slide(), n * 10);
     }
 
     detached() {
-        clearInterval(this.ready_interval);
+        this.strip_attached = false;
+        this.load_id++;
+        this.loaded_source = undefined;
         if (this.slideShow) clearInterval(this.slideShow);
-        this.ready_interval = 0;
         this.slideShow = 0;
     }
 
@@ -309,7 +286,8 @@ export class PhotoStripCustomElement {
     @computedFrom('restart')
     get restart_triggered() {
        if (! this.restart) return;
-       this.ready('restart');
+       this.restart = 0;
+       if (this.slideList) this.set_slide_position(0);
        return '';
     }
 }

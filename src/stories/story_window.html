@@ -25,7 +25,7 @@
                 <div if.bind="user.privileges.TEXT_AUDITOR" class="form-group" style="margin:0;">
                     <form class="form-inline" role="form" dir="ltr">
                         <label>
-                            ${story.last_update_date}story updated
+                            ${'stories.last-updated' & t}: ${story.last_update_date}
                         </label>
                     </form>
                 </div>
@@ -34,7 +34,7 @@
         <ux-dialog-body>
             <div class="fr-view" if.bind="show">
                 <div class="justified-story">
-                    <p class="${theme.font_size}">
+                    <p class="${theme.font_size} reading-content">
                         <compose if.bind="story_text" view-model='./render-story' model.bind="{html:story_text,raw:raw}"></compose>
                     </p>
                 </div>

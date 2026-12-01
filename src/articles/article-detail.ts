@@ -11,7 +11,7 @@ import { DialogService } from 'aurelia-dialog';
 import { StoryWindow } from '../stories/story_window';
 import environment from '../environment';
 import { ArticleList } from '../services/article_list';
-import { highlight } from '../services/dom_utils';
+import { highlight, normalize_keywords } from '../services/dom_utils';
 
 @autoinject()
 @singleton()
@@ -102,7 +102,7 @@ export class ArticleDetail {
         this.photo_list_changes_pending = false;
         this.new_article = params.id == 'new' ? this.i18n.tr('articles.new-article') : '';
         this.init_article(); //So that changing to a new article does not display most recent one
-        this.keywords = params.keywords;
+        this.keywords = normalize_keywords(params.keywords);
         this.advanced_search = params.search_type == 'advanced';
         this.source = this.api.call_server_post('articles/get_article_photo_list', { article_id: params.id, what: params.what });
         this.api.call_server_post('articles/get_article_details', { article_id: params.id, what: params.what })

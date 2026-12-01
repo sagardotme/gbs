@@ -11,11 +11,11 @@ import {DialogService} from 'aurelia-dialog';
 import {StoryWindow} from '../stories/story_window';
 import environment from '../environment';
 import {MemberList} from '../services/member_list';
-import {highlight} from '../services/dom_utils';
+import {highlight, normalize_keywords} from '../services/dom_utils';
 import {ConfigMemberStories} from './config-member-stories';
 import {Divorce} from './divorce';
 import {Videos} from '../videos/videos';
-import {sort_member_media_videos_first} from '../services/media-order';
+import {sort_member_media_photos_first} from '../services/media-order';
 
 @autoinject()
 @singleton()
@@ -135,7 +135,7 @@ export class MemberDetail {
         this.member_id = params.id;
         if (member_changed)
             this.stories_base = -1;
-        this.keywords = params.keywords;
+        this.keywords = normalize_keywords(params.keywords);
         this.advanced_search = params.search_type == 'advanced';
         if (this.member && this.member.member_info &&
             this.member.member_info.id == params.id &&
@@ -146,12 +146,16 @@ export class MemberDetail {
         this.photo_list_changes_pending = false;
         this.new_member = params.id == 'new' ? this.i18n.tr('members.new-member') : '';
         this.init_member(); //So that changing to a new member does not display most recent one
-        this.source = this.api.call_server_post('members/get_member_photo_list', {
+        this.source = this.api.load_photo_strip('members/get_member_photo_list', {
             member_id: params.id,
             what: params.what
-        }).then(result => this.sort_member_media_list(result));
+        }).then(result => this.sort_member_media_list(result)).catch(error => {
+            console.warn('Unable to load profile photos', error);
+            return null;
+        });
         this.api.call_server_post('members/get_member_details', {member_id: params.id, what: params.what})
             .then(member => {
+                if (this.member_id != params.id) return;
                 this.member = member;
                 this.user.editing_enabled(this.member.member_info.editing_ok);
                 this.member_stories.lst = [];
@@ -181,7 +185,7 @@ export class MemberDetail {
 
     sort_member_media_list(result) {
         if (!result || !result.photo_list) return result;
-        result.photo_list = sort_member_media_videos_first(result.photo_list);
+        result.photo_list = sort_member_media_photos_first(result.photo_list);
         return result;
     }
 
@@ -221,7 +225,7 @@ export class MemberDetail {
             if (payload.event.ctrlKey && payload.event.shiftKey) {
                 console.log("-------detach slide ", payload.slide.photo_id, " from ", this.member_id)
             }
-            let photo_ids = sort_member_media_videos_first(payload.slide_list)
+            let photo_ids = sort_member_media_photos_first(payload.slide_list)
                 .map(photo => photo.photo_id)
                 .filter(photo_id => photo_id !== null && photo_id !== undefined && photo_id !== '');
             let offset = payload.offset;
@@ -606,6 +610,14 @@ export class MemberDetail {
         return '';
     }
 
+    get divorce_hint() {
+        return this.user.editing && this.user.privileges.ADMIN ? this.i18n.tr('members.divorce-hint') : '';
+    }
+
+    get divorce_hint_child() {
+        return this.user.editing && this.user.privileges.ADMIN ? this.i18n.tr('members.divorce-hint-child') : '';
+    }
+
     divorce(mem_id, who) {
         //event.stopPropagation();
         if (!this.user.editing || !this.user.privileges.ADMIN) 
@@ -614,8 +626,11 @@ export class MemberDetail {
         this.dialog.open({
             viewModel: Divorce,
             model: {member_id: this.member_id, mem_id: mem_id, who: who},
-            lock: true
+            lock: true,
+            keyboard: 'Escape'
         }).whenClosed(response => {
+            document.body.classList.remove('black-overlay');
+            if (!response || response.wasCancelled || !response.output) return;
             const spouse_id = response.output.spouse_id
             const what = response.output.what;
             this.api.call_server('members/divorce', 
@@ -623,7 +638,9 @@ export class MemberDetail {
                 .then(response => {
                     this.member.family_connections.spouses = response.spouses;
                 });
+        }, error => {
             document.body.classList.remove('black-overlay');
+            console.error('Unable to open divorce dialog', error);
         });
     }
 

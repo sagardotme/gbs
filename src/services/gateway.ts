@@ -123,7 +123,7 @@ export class MemberGateway {
             });
     }
 
-    call_server_post(url: string, data?: any) {
+    call_server_post(url: string, data?: any, report_errors = true) {
         let t0 = (new Date()).getTime();
         console.log(t0 + ': ' + url);
         data = data ? data : {};
@@ -132,11 +132,16 @@ export class MemberGateway {
         data['timezone'] = this.timezone;
         let x = JSON.stringify(data);
         return this.httpClient.fetch(url, { method: "POST", body: x })
-            .catch(error => toastr.error(error + ' in ', url))
+            .catch(error => {
+                if (!report_errors) throw error;
+                toastr.error(error + ' in ', url);
+                return {error: String(error)};
+            })
             .then((result) => {
                 let t1 = (new Date()).getTime();
                 console.log(t1 +  ': ' +  url +  ' Done in ' + (t1 - t0) +  ' milliseconds');
                 console.log("Result: ", result)
+                if (!report_errors) return result;
                 if (result.error) {
                     toastr.error("Server error occured: " + this.tr(result.error));
                     return result;
@@ -147,6 +152,19 @@ export class MemberGateway {
                     return result;
                 }
             });
+    }
+
+    async load_photo_strip(url: string, data) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+            try {
+                const result = await this.call_server_post(url, data, false);
+                if (result && Array.isArray(result.photo_list)) return result;
+            } catch (error) {
+                if (attempt) throw error;
+            }
+            if (!attempt) await sleep(350);
+        }
+        throw new Error('Invalid photo list response');
     }
 
     getMemberList() {

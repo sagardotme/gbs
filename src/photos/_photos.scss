@@ -184,6 +184,15 @@ img.similar {
     align-content: flex-start;
 }
 
+#photos-container > .gallery-scroll-sentinel {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: 0 0 100% !important;
+    height: 1px !important;
+    aspect-ratio: auto !important;
+    pointer-events: none;
+}
+
 .container.photos {
     div.toolbar {
         margin-left: 4px;

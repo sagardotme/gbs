@@ -57,7 +57,7 @@ export class FacebookCard {
     }
 
     submit_it() {
-        let href=`https://facebook.com/sharer/sharer.php?u=${this.card_url}&t=${this.title}`;
+        let href=`https://facebook.com/sharer/sharer.php?u=${encodeURIComponent(this.card_url)}&t=${encodeURIComponent(this.title)}`;
         this.popup.popup('SHARER', href, "height=600,width=800,left=200,top=100");
     }
 

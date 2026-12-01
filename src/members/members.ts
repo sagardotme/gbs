@@ -11,6 +11,7 @@ import { Router } from "aurelia-router";
 import { MemberGateway } from "../services/gateway";
 import { QState, Question } from "../resources/elements/quiz/quiz-model";
 import * as toastr from "toastr";
+import environment from "../environment";
 
 @autoinject()
 @singleton()
@@ -184,6 +185,16 @@ export class Members {
 
     order_changed(event) {
         this.memberList.sort_member_list(this.order);
+    }
+
+    get members_csv_url() {
+        const app = location.hostname === 'localhost' ? environment.app : location.pathname.split('/')[1];
+        const language = this.theme.locale === 'he' ? 'he' : 'en';
+        return `${environment.baseURL}/${app}/members/export_members_csv?lang=${language}`;
+    }
+
+    get members_xlsx_url() {
+        return `${this.members_csv_url}&format=xlsx`;
     }
 
     toggle_selection(member) {
@@ -496,9 +507,9 @@ export class Members {
             .then((response) => {
                 let duplicates = response.duplicates;
                 if (duplicates.length == 0)
-                    toastr.success("No duplicates found");
+                    toastr.success(this.i18n.tr('members.no-duplicates'));
                 else {
-                    toastr.warning(duplicates.length + " duplicates found!");
+                    toastr.warning(this.i18n.tr('members.duplicates-found', { count: duplicates.length }));
                     this.selected_members = new Set();
                     for (let itm of duplicates)
                         for (let mid of itm) {

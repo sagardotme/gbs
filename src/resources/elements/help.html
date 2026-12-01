@@ -1,15 +1,6 @@
 <template>
-    <button style="border-radius:50%;width:22px;margin:4px;" class="btn btn-info btn-xs help-popover-button"
-        click.delegate="edit_help_message($event)"
-        aubs-popover="custom-popover.bind: customPopover;position.bind: position;trigger.bind: popover_trigger;" >
-        <i class="fa fa-${icon}"></i>
-    </button>
-
-    <div ref="customPopover" class="help-popover">
-        <h2 class="popover-title" innerhtml.bind="story_info.name || ''" dir="rtl" style="font-weight:bolder;">
-        </h2>
-
-        <div class="popover-content" style="text-align:justify;" innerhtml.bind="story_text || ''" dir="rtl">
-        </div>
-    </div>
+    <!-- The "?" popovers were retired: site help is the chat assistant
+         (static/chat/tol-help-chat.js). The element stays registered so
+         the many <help> tags in templates keep binding, but renders
+         nothing and never calls the server. -->
 </template>

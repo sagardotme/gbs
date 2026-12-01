@@ -19,7 +19,7 @@ export class ChatButtonCustomElement {
 
     //@computedFrom('user.isLoggedIn', 'chatroom_id')
     get can_chat() {
-        return this.user.config.show_chat_buttons; //this.user.isLoggedIn || this.chatroom_id;
+        return false;
     }
 
     @computedFrom('chatroom_id')

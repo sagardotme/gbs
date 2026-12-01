@@ -45,6 +45,16 @@ div.ltr {
 
 //member detail
 
+.tooltip.family-action-tooltip .tooltip-inner {
+    background-color: #000;
+    color: #fff;
+    direction: rtl;
+    text-align: right;
+    max-width: min(360px, calc(100vw - 24px));
+    font-size: 16px;
+    padding: 7px 10px;
+}
+
 div.slide-list {
     margin-left: 0px;
     margin-right: 0px;
@@ -402,6 +412,10 @@ div.inputs-inline {
     justify-content:flex-start;
     align-items:center;
     padding-top:16px;
+}
+
+div.inputs-inline.members-actions {
+    flex-wrap: wrap;
 }
 
 #members-filter {

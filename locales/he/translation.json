@@ -16,6 +16,7 @@
     },
     "app-title": "סִפּוּרֵי",
     "stories": {
+        "last-updated": "עדכון אחרון",
         "all": "הכל",
         "stories": "סיפורים",
         "place-stories": "סיפורי המקום",
@@ -115,6 +116,17 @@
         "remove-story-from-book": "הסר את הסיפור מהספר"
     },
     "members": {
+        "no-duplicates": "לא נמצאו כפילויות",
+        "duplicates-found": "נמצאו {{count}} כפילויות!",
+        "pick-or-remove": "קליק: בחירה; Ctrl/Cmd+קליק: הסרה",
+        "two-parents-already": "כבר רשומים שני הורים. יש להסיר אחד קודם (Ctrl/Cmd+קליק).",
+        "spouse-hint": "קליק: הוספת בן/בת זוג. לשינוי סטטוס יש ללחוץ קליק ימני על בן/בת הזוג.",
+        "divorce-hint": "קליק ימני: גירושין / פרידה",
+        "divorce-hint-child": "קליק ימני: פרידת ההורים",
+        "spouse-gender-required": "יש לבחור את מין בן או בת הזוג החדשים.",
+        "spouse-gender-missing": "יש להגדיר את מין החבר לפני הוספתו כבן או בת זוג.",
+        "male": "זכר",
+        "female": "נקבה",
         "members": "חברים",
         "new": "הוסף את ",
         "add-new-member": "הוסף חבר חדש",
@@ -242,6 +254,12 @@
         "no-default": "ללא ברירת מחדל"
     },
     "user": {
+        "link-copied": "הקישור הועתק",
+        "save-help-messages": "שמור הודעות עזרה",
+        "load-help-messages": "טען הודעות עזרה",
+        "print-help-messages": "הדפס הודעות עזרה",
+        "save-letter-templates": "שמור תבניות מכתבים",
+        "merge-help-messages": "מזג הודעות עזרה",
         "login": "התחבר כעורך ",
         "logout": "התנתק",
         "please-login": "התחבר בבקשה",
@@ -342,6 +360,8 @@
             "continue": "המשך",
             "share-on-facebook": "שתף בפייסבוק",
             "photo-link-copied": "כתובת התמונה הועתקה בהצלחה",
+            "preparing-link": "מכין קישור לשיתוף. נא לנסות שוב בעוד רגע.",
+            "copy-link-failed": "לא ניתן להעתיק את הקישור. נא לנסות שוב.",
             "replace-photo": "להצגת תמונה אחרת, צא מחלון זה, הקלק על התמונה הרצויה, הקלק על סמל השלשלת שמשמאלה ואז חזור לכאן. <br>לשיתוף תמונה, היכנס לדף התמונה ולחץ על סמל פייסבוק שמשמאל לתמונה",
             "missing-photo": "לא נבחרה תמונה! צא ממסך זה, הקלק על התמונה הרצויה, הקלק על סמל השלשלת שמשמאלה ואז חזור לכאן"
         }
@@ -747,6 +767,9 @@
         "device-details": "פרטי המכשיר"
     },
     "admin": {
+        "user-can-login": "המשתמש יכול כעת להתחבר",
+        "verification-email-sent": "דואל אימות נשלח",
+        "ok-to-delete": "האם למחוק?",
         "admin": "מנהל מערכת",
         "developer": "מפתח", 
         "editor": "עורך", 
@@ -815,6 +838,7 @@
     "grand-parents": "סבים/סבתות",
     "siblings": "אחים/אחיות",
     "wife": "בת-זוג",
+    "spouse": "בן/בת זוג",
     "wifes": "בנות-זוג",
     "husband": "בן-זוג",
     "husbands": "בני-זוג",

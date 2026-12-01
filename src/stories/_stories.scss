@@ -56,8 +56,9 @@ $profile_photo_height: 100px;
 div.stories-member-list li.list-group-item {
     width: $profile_photo_size;
     float: right;
-    height: $profile_photo_height;
-    font-size: 9px;
+    min-height: $profile_photo_height;
+    height: auto;
+    font-size: 12px;
     vertical-align: text-bottom;
     background-color:rgba(0,0,0,0);
     margin-left:8px;
@@ -74,6 +75,9 @@ div.stories-member-list li.list-group-item {
          }
          h6 {
              text-align: center;
+             height: auto;
+             overflow: visible;
+             overflow-wrap: anywhere;
          }
     }
 }
@@ -81,8 +85,9 @@ div.stories-member-list li.list-group-item {
 div.stories-article-list li.list-group-item {
     width: $profile_photo_size;
     float: right;
-    height: $profile_photo_height;
-    font-size: 9px;
+    min-height: $profile_photo_height;
+    height: auto;
+    font-size: 12px;
     vertical-align: text-bottom;
     background-color:rgba(0,0,0,0);
     margin-left:8px;
@@ -99,6 +104,9 @@ div.stories-article-list li.list-group-item {
          }
          h6 {
              text-align: center;
+             height: auto;
+             overflow: visible;
+             overflow-wrap: anywhere;
          }
     }
 }

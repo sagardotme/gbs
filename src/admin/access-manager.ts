@@ -107,20 +107,20 @@ export class AccessManager {
     unlock_user(uid) {
         this.api.call_server('admin/unlock_user', {user_id: uid}).then(
             (result) => {
-                toastr.success('The user can now login');
+                toastr.success(this.i18n.tr('admin.user-can-login'));
             });
     }
 
     resend_verification_email(uid) {
         this.api.call_server('admin/resend_verification_email', {user_id: uid}).then(
             (result) => {
-                toastr.success('Verification email was sent');
+                toastr.success(this.i18n.tr('admin.verification-email-sent'));
             });
     }
 
     delete_user(usr) {
         this.user_to_delete = usr;
-        if (confirm('OK to delete?')) {
+        if (confirm(this.i18n.tr('admin.ok-to-delete'))) {
             this.api.call_server_post('admin/delete_user', usr).then((data) => {
                 let uid = parseInt(data.id);
                 let idx = this.authorized_users.findIndex(item => item.id == data.id);

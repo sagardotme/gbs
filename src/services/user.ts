@@ -83,6 +83,16 @@ export class User {
             .then(result => {
                 this.config = result.config;
                 this.config_ready = true;
+                const flags = ['enable_auto_registration', 'exclusive', 'support_audio',
+                    'enable_articles', 'enable_books', 'enable_member_of_the_day',
+                    'enable_cuepoints', 'expose_gallery', 'expose_feedback_button',
+                    'quick_upload_button', 'terms_enabled', 'show_chat_buttons'];
+                const helpConfig = {};
+                for (const flag of flags) {
+                    const value = this.config[flag];
+                    if (value == null || typeof value === 'boolean') helpConfig[flag] = value === true;
+                }
+                (window as any).__tol_site_config = helpConfig;
                 if ((!this.photo_link_src) && this.config.cover_photo) {
                     this.photo_link_src = this.config.cover_photo;
                 }

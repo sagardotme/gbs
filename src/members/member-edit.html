@@ -14,63 +14,28 @@
             <div style="display:flex;flex-direction:row;margin-right:-15px;">
                 <!-- <div> -->
                 <!-- style="display:flex;flex-direction:row;margin-right:-15px;" -->
-                <div if.bind="family_type=='mf' || family_type=='mm'">
+                <div>
                     <button 
                         class="btn btn-default" 
                         style="height:32px;padding-top:2px;font-size:16px;margin-left:8px;" 
-                        click.trigger="find_parent($event, 'M', 1)">${'members.father' & t}
+                        aubs-tooltip="text.bind: 'members.pick-or-remove' & t; class: tooltip, family-action-tooltip; position: top; trigger: mouseover focus"
+                        click.trigger="find_parent($event, 'M')">${'members.father' & t}
                     </button>
                 </div>
-                <div style="padding-right:0px;" if.bind="family_type=='mf' || family_type=='ff'">
+                <div style="padding-right:0px;">
                     <button
                         class="btn btn-default" 
                         style="height:32px;padding-top:2px;font-size:16px;margin-left:8px;" 
-                        click.trigger="find_parent($event, 'F', 1)">${'members.mother' & t}
-                    </button>
-                </div>
-                <div if.bind="family_type=='mm'">
-                    <button  
-                        class="btn btn-default" 
-                        style="height:32px;padding-top:2px;font-size:16px;margin-left:8px;" 
-                        click.trigger="find_parent($event, 'M', 2)">${'members.father' & t}
-                    </button>
-                </div>
-                <div style="padding-right:0px;" if.bind="family_type=='ff'">
-                    <button
-                        class="btn btn-default" 
-                        style="height:32px;padding-top:2px;font-size:16px;margin-left:8px;" 
-                        click.trigger="find_parent($event, 'F', 2)">${'members.mother' & t}
+                        aubs-tooltip="text.bind: 'members.pick-or-remove' & t; class: tooltip, family-action-tooltip; position: top; trigger: mouseover focus"
+                        click.trigger="find_parent($event, 'F')">${'members.mother' & t}
                     </button>
                 </div>
                 <div>
                     <button  
                         class="btn btn-default" 
-                        style="height:32px;padding-top:2px;font-size:16px;margin-left:8px;width:100%;padding-left:2px;padding-right:2px;a" 
-                        click.trigger="find_spouse($event)">${spouse_label & t}
-                    </button>
-                </div>
-                <div style="padding-right:0px;margin-right:24px;align-self:flex-end;">
-                    <button
-                        class="btn btn-sm btn-${family_type=='mf' ? 'primary' : 'default'} family-type" 
-                        click.trigger="set_family_type('mf')">
-                        <i class="fas fa-male fa-sm"></i>
-                        <i class="fas fa-female fa-sm"></i>
-                    </button>
-                </div>
-                <div style="padding-right:0px;">
-                    <button
-                        class="btn btn-sm btn-${family_type=='mm' ? 'primary' : 'default'} family-type" 
-                        click.trigger="set_family_type('mm')">
-                        <i class="fas fa-male fa-sm"></i>
-                        <i class="fas fa-male fa-sm"></i>
-                    </button>
-                </div>
-                <div style="padding-right:0px;">
-                    <button
-                        class="btn btn-sm btn-${family_type=='ff' ? 'primary' : 'default'} family-type" 
-                        click.trigger="set_family_type('ff')">
-                        <i class="fas fa-female fa-sm"></i>
-                        <i class="fas fa-female fa-sm"></i>
+                        style="height:32px;padding-top:2px;font-size:16px;margin-left:8px;width:100%;padding-left:2px;padding-right:2px;"
+                        aubs-tooltip="text.bind: 'members.spouse-hint' & t; class: tooltip, family-action-tooltip; position: top; trigger: mouseover focus"
+                        click.trigger="find_spouse($event)">${'spouse' & t}
                     </button>
                 </div>
             </div>

@@ -320,12 +320,6 @@ export class App {
                 moduleId: "./admin/show-feedbacks",
             },
             {
-                route: "chats",
-                name: "chats",
-                moduleId: "./user/chats",
-                settings: { auth: true },
-            },
-            {
                 route: "adhoc-scripts",
                 name: "adhoc-scripts",
                 moduleId: "./admin/adhoc-scripts",

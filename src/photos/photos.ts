@@ -118,10 +118,16 @@ export class Photos {
     photo_query_token = 0;
     photo_page_loading = false;
     photo_has_more = true;
+    photo_render_limit = 100;
+    all_photo_records_loaded = false;
+    photo_load_failed = false;
     loaded_photo_pages = new Set<number>();
     loaded_photo_ids = new Set<number>();
     infinite_scroll_sentinel: HTMLElement;
     infinite_scroll_observer: IntersectionObserver;
+    private fallback_scroll_handler;
+    private fallback_scroll_frame;
+    private observer_refresh_frame;
 
     constructor(api: MemberGateway, user: User, cookies: Cookies, dialog: DialogService, ea: EventAggregator, 
                 i18n: I18N, router: Router, theme: Theme, misc: Misc, show_photo: ShowPhoto) {
@@ -308,7 +314,23 @@ export class Photos {
     private setup_infinite_scroll() {
         // Only needed once; callback checks current state (order, loading, etc.)
         this.teardown_infinite_scroll();
-        if (!this.infinite_scroll_sentinel || typeof (window as any).IntersectionObserver === 'undefined') {
+        if (!this.infinite_scroll_sentinel) {
+            return;
+        }
+        if (typeof (window as any).IntersectionObserver === 'undefined') {
+            this.fallback_scroll_handler = () => {
+                if (this.fallback_scroll_frame) return;
+                this.fallback_scroll_frame = requestAnimationFrame(() => {
+                    this.fallback_scroll_frame = null;
+                    if (!this.infinite_scroll_sentinel) return;
+                    const bounds = this.infinite_scroll_sentinel.getBoundingClientRect();
+                    if (bounds.top <= window.innerHeight + 800 && bounds.bottom >= -800) {
+                        this.load_next_photo_page_if_needed();
+                    }
+                });
+            };
+            window.addEventListener('scroll', this.fallback_scroll_handler, true);
+            window.addEventListener('resize', this.fallback_scroll_handler);
             return;
         }
 
@@ -336,6 +358,32 @@ export class Photos {
             } catch (e) { }
             this.infinite_scroll_observer = null;
         }
+        if (this.fallback_scroll_handler) {
+            window.removeEventListener('scroll', this.fallback_scroll_handler, true);
+            window.removeEventListener('resize', this.fallback_scroll_handler);
+            this.fallback_scroll_handler = null;
+        }
+        if (this.fallback_scroll_frame) {
+            cancelAnimationFrame(this.fallback_scroll_frame);
+            this.fallback_scroll_frame = null;
+        }
+        if (this.observer_refresh_frame) {
+            cancelAnimationFrame(this.observer_refresh_frame);
+            this.observer_refresh_frame = null;
+        }
+    }
+
+    private refresh_scroll_observer() {
+        if (this.fallback_scroll_handler) {
+            this.fallback_scroll_handler();
+        } else if (this.infinite_scroll_observer && this.infinite_scroll_sentinel && !this.observer_refresh_frame) {
+            this.observer_refresh_frame = requestAnimationFrame(() => {
+                this.observer_refresh_frame = null;
+                if (!this.infinite_scroll_observer || !this.infinite_scroll_sentinel) return;
+                this.infinite_scroll_observer.unobserve(this.infinite_scroll_sentinel);
+                this.infinite_scroll_observer.observe(this.infinite_scroll_sentinel);
+            });
+        }
     }
 
     private is_random_order(): boolean {
@@ -346,6 +394,9 @@ export class Photos {
         this.photo_page = 1;
         this.photo_has_more = true;
         this.photo_page_loading = false;
+        this.photo_render_limit = this.is_random_order() ? this.photo_limit : 9999;
+        this.all_photo_records_loaded = false;
+        this.photo_load_failed = false;
         this.loaded_photo_pages = new Set<number>();
         this.loaded_photo_ids = new Set<number>();
     }
@@ -357,6 +408,9 @@ export class Photos {
         this.photo_page = 1;
         this.photo_has_more = false;
         this.photo_page_loading = false;
+        this.photo_render_limit = 9999;
+        this.all_photo_records_loaded = false;
+        this.photo_load_failed = false;
         this.loaded_photo_pages = new Set<number>();
         this.loaded_photo_ids = new Set<number>();
     }
@@ -387,6 +441,16 @@ export class Photos {
         if (this.editing_filters) return;
         if (this.working) return;
         if (this.got_duplicates) return;
+        if (this.photo_load_failed) return;
+        if (this.all_photo_records_loaded) {
+            const rendered = this.scroll_area ? this.scroll_area.querySelectorAll('[data-gallery-photo]').length : 0;
+            if (rendered < this.photo_render_limit) return;
+            if (this.photo_render_limit < this.photo_list.length) {
+                this.photo_render_limit = Math.min(this.photo_render_limit + this.photo_limit, this.photo_list.length);
+                this.refresh_scroll_observer();
+            }
+            return;
+        }
         if (!this.photo_has_more) return;
         if (this.photo_page_loading) return;
 
@@ -409,6 +473,7 @@ export class Photos {
         if (!reset && this.loaded_photo_pages.has(page)) return;
 
         this.photo_page_loading = true;
+        this.photo_load_failed = false;
 
         const limit = this.photo_limit || 100;
         const request: any = Object.assign({}, this.params, {
@@ -417,15 +482,24 @@ export class Photos {
             count_limit: limit
         });
 
-        // Random order should be purely page-based; avoid mixing cursor params into the request
+        // Fetch the complete random-order list without cursors from other sort modes.
         if (request.selected_order_option === 'random-order') {
             request.last_photo_id = null;
             request.last_photo_date = null;
+            request.limit = Number.MAX_SAFE_INTEGER;
+            request.full_photo_records = true;
         }
 
         return this.api.call_server_post('photos/get_photo_list', request)
             .then(result => {
                 if (token !== this.photo_query_token) return;
+                if (!result || result.error || result.user_error || !Array.isArray(result.photo_list)) {
+                    throw new Error('Photo list request failed');
+                }
+                if (request.selected_order_option === 'random-order' &&
+                    typeof result.total_photos === 'number' && result.photo_list.length < result.total_photos) {
+                    throw new Error('Photo list response is incomplete');
+                }
 
                 this.editing_filters = false;
                 this.got_duplicates = false;
@@ -447,6 +521,10 @@ export class Photos {
 
                 this.loaded_photo_pages.add(page);
                 this.photo_page = page;
+                if (request.selected_order_option === 'random-order') {
+                    this.all_photo_records_loaded = true;
+                    this.photo_has_more = false;
+                }
 
                 // Stop if server returned fewer than limit, or if we reached total
                 if (!incoming || incoming.length < limit) {
@@ -460,13 +538,17 @@ export class Photos {
                 this.highlight_unselectors = this.empty ? "warning" : "";
             })
             .catch(err => {
-                // Keep paging enabled; allow retry on next scroll
+                // Preserve the existing list and expose a retry for full-list requests.
+                if (token === this.photo_query_token && request.selected_order_option === 'random-order') {
+                    this.photo_load_failed = true;
+                }
                 console.warn('Failed loading photo page', { page, err });
             })
             .finally(() => {
                 // Only clear if we're still on the same query token
                 if (token === this.photo_query_token) {
                     this.photo_page_loading = false;
+                    this.refresh_scroll_observer();
                 }
             });
     }

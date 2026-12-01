@@ -135,18 +135,23 @@ export class Theme {
 
     get font_size() {
         if (!this._font_size) {
-            this._font_size = this.cookies.get('FONT-SIZE')
-            if (!this._font_size) {
+            let stored = null;
+            try { stored = window.localStorage.getItem('FONT-SIZE'); } catch (e) { }
+            this._font_size = stored || this.cookies.get('FONT-SIZE') || 'font-size-120';
+            if (!/^font-size-(100|110|120|130|140|150|180)$/.test(this._font_size)) {
                 this._font_size = 'font-size-120';
-                this.cookies.put('FONT-SIZE', this._font_size);
             }
         }
         return this._font_size;
     }
 
     set font_size(size) {
+        if (!/^font-size-(100|110|120|130|140|150|180)$/.test(size)) return;
         this._font_size = size;
-        this.cookies.put('FONT-SIZE', this._font_size);
+        try { window.localStorage.setItem('FONT-SIZE', size); } catch (e) { }
+        const expires = new Date();
+        expires.setFullYear(expires.getFullYear() + 1);
+        this.cookies.put('FONT-SIZE', size, { expires: expires });
     }
 
     get locale() {

@@ -4,6 +4,7 @@ import { MemberGateway } from '../services/gateway';
 import { I18N } from 'aurelia-i18n';
 import { Theme } from '../services/theme';
 import * as download from 'downloadjs';
+import { absolute_share_url } from '../services/share-url';
 
 @autoinject
 export class QrPhoto {
@@ -46,16 +47,14 @@ export class QrPhoto {
         .then(response => {
             let download_url = response.download_url;
             console.log('download url: ', download_url);
-            if (download_url)
-                download(download_url);
+            if (!download_url) return;
+            download(download_url);
             this.controller.ok();
         });
     }
 
     with_protocol(url) {
-        if (!url || /^https?:\/\//i.test(url)) return url;
-        if (url[0] == '/') return location.origin + url;
-        return 'https://' + url;
+        return absolute_share_url(url);
     }
 
     cancel() {

@@ -9,6 +9,7 @@ import { DialogService } from 'aurelia-dialog';
 import { computedFrom } from 'aurelia-framework';
 import { MemberPicker } from "./member-picker";
 import { MemberList } from '../services/member_list';
+import * as toastr from 'toastr';
 
 @autoinject()
 export class MemberEdit {
@@ -28,7 +29,6 @@ export class MemberEdit {
     date_of_birth_valid = "";
     date_of_death_valid = "";
     check_before_saving = false;
-    family_type = "mf";
 
     constructor(user: User, eventAggregator: EventAggregator, api: MemberGateway, router: Router, i18n: I18N, dialog: DialogService, memberList: MemberList, misc: Misc) {
         this.user = user;
@@ -48,11 +48,6 @@ export class MemberEdit {
 
     activate(model) {
         this.member = model.member;
-        let parents = this.member.family_connections.parents;
-        if (parents) {
-            if (parents.pa2) this.family_type = "mm";
-            if (parents.ma2) this.family_type = "ff";
-        }
         const m = this.member.member_info;
         this.member_info_orig = this.misc.deepClone(m);
         if (this.user.privileges.DATA_AUDITOR)
@@ -175,19 +170,37 @@ export class MemberEdit {
         alert('editor content changed');
     }
 
-    find_parent(event, parent_gender, parent_num) {
-        if (event.ctrlKey)
-            return this.remove_parent(parent_gender, parent_num)
+    find_parent(event, parent_gender) {
+        const parents = this.member.family_connections.parents || {};
+        const info = this.member.member_info;
+        const parentFields = {pa: 'father_id', ma: 'mother_id', pa2: 'father2_id', ma2: 'mother2_id'};
+        const first = parent_gender == 'M' ? 'pa' : 'ma';
+        const second = first + '2';
+        if (event.ctrlKey || event.metaKey) {
+            if (parents[second]) return this.remove_parent(parent_gender, 2);
+            if (parents[first]) return this.remove_parent(parent_gender, 1);
+            return;
+        }
+        if (Object.keys(parentFields).filter(slot => info[parentFields[slot]] || parents[slot]).length >= 2) {
+            toastr.warning(this.i18n.tr('members.two-parents-already'));
+            return;
+        }
+        const parent_num = (info[parentFields[first]] || parents[first]) ? 2 : 1;
+        const excluded = new Set(Object.keys(parentFields)
+            .map(slot => info[parentFields[slot]] || (parents[slot] && parents[slot].id)).filter(Boolean));
+        excluded.add(this.member.member_info.id);
         this.dialog.open({
             viewModel: MemberPicker, model: { 
                 gender: parent_gender,
                 what: "parent",
+                excluded: excluded,
                 child_name: this.member.member_info.full_name, 
                 child_id: this.member.member_info.id }, 
                 lock: false,
                 position: this.setup, 
-                rejectOnCancel: true
+                rejectOnCancel: false
         }).whenClosed(response => {
+            if (response.wasCancelled || !response.output) return;
             let which_parent = parent_gender == 'M' ? 'father' : 'mother';
             if (parent_num == 2) which_parent += '2'
             const key = which_parent + '_id'
@@ -206,26 +219,36 @@ export class MemberEdit {
     }
 
     find_spouse(event) {
+        if (!['M', 'F'].includes(this.member.member_info.gender)) {
+            toastr.warning(this.i18n.tr('members.spouse-gender-missing'));
+            return;
+        }
         const spouses = this.member.family_connections.spouses.map(mem => mem.id);
         const spouse_set = new Set(spouses);
         spouse_set.add(this.member.member_info.id);
         this.dialog.open({
             viewModel: MemberPicker, model: { 
-                gender: this.spouse_gender(),
+                gender: '',
                 what: "spouse",
                 excluded: spouse_set,
                 child_name: this.member.member_info.full_name, 
                 child_id: this.member.member_info.id }, 
                 lock: false,
                 position: this.setup, 
-                rejectOnCancel: true
+                rejectOnCancel: false
         }).whenClosed(response => {
-            if (response.wasCancelled) return;
-            this.member.member_info.spouse_id = response.output.member_id;
-            let spouse;
-            this.memberList.get_member_by_id(this.member.member_info.spouse_id)
+            if (response.wasCancelled || !response.output) return;
+            const newInfo = response.output.new_member && response.output.new_member.member_info;
+            this.memberList.get_member_by_id(response.output.member_id)
             .then(spouse1 => {
-                spouse = spouse1;
+                const spouse = spouse1 || (newInfo && Object.assign({}, newInfo, {
+                    name: [newInfo.first_name, newInfo.last_name].filter(Boolean).join(' ')
+                }));
+                if (!spouse || !['M', 'F'].includes(spouse.gender)) {
+                    toastr.warning(this.i18n.tr('members.spouse-gender-missing'));
+                    return;
+                }
+                this.member.member_info.spouse_id = spouse.id;
                 this.eventAggregator.publish('SpouseFound', {spouse: spouse});
             });
         });
@@ -235,9 +258,18 @@ export class MemberEdit {
     remove_parent(parent_gender, parent_num) {
         let who = parent_gender == 'M' ? 'pa' : 'ma';
         if (parent_num == 2) who += '2';
-        this.member.family_connections.parents[who] = null;
-        this.api.call_server_post('members/remove_parent', {
+        return this.api.call_server_post('members/remove_parent', {
             member_id: this.member.member_info.id, who: who
+        }).then(response => {
+            if (!response || response.error || response.user_error) return;
+            const parents = this.member.family_connections.parents;
+            parents[who] = null;
+            const field = (parent_gender == 'M' ? 'father' : 'mother') + (parent_num == 2 ? '2' : '') + '_id';
+            this.member.member_info[field] = null;
+            if (this.member_info_orig) this.member_info_orig[field] = null;
+            const remaining = ['pa', 'ma', 'pa2', 'ma2'].map(key => parents[key]).filter(Boolean);
+            parents.par1 = remaining[0] || null;
+            parents.par2 = remaining[1] || null;
         });
     }
 
@@ -263,22 +295,4 @@ export class MemberEdit {
     setup(modalContainer: Element, modalOverlay: Element) {
     }
     
-    set_family_type(ft) {
-        this.family_type = ft;
-    }
-
-    spouse_gender() {
-        if (this.family_type == "ff") return "F";
-        if (this.family_type == "mm") return "M";
-        if (this.member.member_info.gender == "F") return "M";
-        return "F";
-    }
-
-    @computedFrom('family_type', 'member.member_info.gender')
-    get spouse_label() {
-        const gender = this.spouse_gender();
-        if (gender == "M") return "husband";
-        return "wife";
-    }
-
 }

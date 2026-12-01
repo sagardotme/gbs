@@ -38,6 +38,9 @@ div.doc-detail {
         flex-direction: row-reverse;
         justify-content: space-between;
     }
+    .doc-frame {
+        width: 100%;
+    }
 }
 
 div#doc-story {
@@ -45,10 +48,7 @@ div#doc-story {
 
     div.doc-story-area {
 
-        @media(min-width: 800px) {
-            max-height:calc(100vh - 600px);
-        }
-        overflow:auto;
+        overflow-wrap: break-word;
         padding:25px 0px;
         div.multi-select-div {
             max-height: calc(100vh - 450px);

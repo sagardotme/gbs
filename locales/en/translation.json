@@ -17,6 +17,7 @@
     },
     "app-title": "GB Stories",
     "stories": {
+        "last-updated": "Last updated",
         "stories": "Stories",
         "all": "All",
         "place-stories": "Place Stories",
@@ -116,6 +117,17 @@
         "remove-story-from-book": "Remove story from book"
     },
     "members": {
+        "no-duplicates": "No duplicates found",
+        "duplicates-found": "{{count}} duplicates found!",
+        "pick-or-remove": "Click: pick; Ctrl/Cmd+click: remove",
+        "two-parents-already": "Two parents are already recorded. Remove one first (Ctrl/Cmd+click).",
+        "spouse-hint": "Click: add a spouse. Right-click a spouse to change their status.",
+        "divorce-hint": "Right-click: divorce / separation",
+        "divorce-hint-child": "Right-click: parents' separation",
+        "spouse-gender-required": "Choose the new spouse's gender.",
+        "spouse-gender-missing": "Set this member's gender before adding them as a spouse.",
+        "male": "Male",
+        "female": "Female",
         "members": "Members",
         "new": "Add ",
         "add-new-member": "Add a new member",
@@ -244,6 +256,12 @@
         "no-default": "No default"
     },
     "user": {
+        "link-copied": "Link was copied",
+        "save-help-messages": "Save help messages",
+        "load-help-messages": "Load help messages",
+        "print-help-messages": "Print help messages",
+        "save-letter-templates": "Save letter templates",
+        "merge-help-messages": "Merge help messages",
         "hit-counts": "Entries counter",
         "login": "Sign in",
         "logout": "Sign out",
@@ -344,6 +362,8 @@
             "continue": "Continue",
             "share-on-facebook": "Share on Facebook",
             "photo-link-copied": "Photo address successfully copied",
+            "preparing-link": "Preparing the share link. Please try again in a moment.",
+            "copy-link-failed": "Could not copy the link. Please try again.",
             "replace-photo": "To display a different photo, press Esc and then<br>click on the desired photo and then<b>click the chain icon.<br>To share a photo, use the f button in the photo page.",
             "missing-photo": "No photo was selected! press Esc and then<br>click on the desired photo and then<b>click the chain icon"
         }
@@ -747,6 +767,9 @@
         "device-details": "Device details"
     },
     "admin": {
+        "user-can-login": "The user can now login",
+        "verification-email-sent": "Verification email was sent",
+        "ok-to-delete": "OK to delete?",
         "admin": "Admin",
         "developer": "Developer", 
         "editor": "Editor", 
@@ -813,6 +836,7 @@
     "grand-parents": "Grand parents",
     "siblings": "Siblings",
     "wife": "Wife",
+    "spouse": "Spouse",
     "wifes": "Wives",
     "husband": "Husband",
     "husbands": "Husbands",

@@ -12,6 +12,7 @@ export class MemberPicker {
 
     filter = "";
     gender = "";
+    new_spouse_gender = "";
     what = "";
     face_identifier = false;
     face;
@@ -70,6 +71,7 @@ export class MemberPicker {
     }
 
     async activate(model) {
+        this.new_spouse_gender = '';
         this.candidates = model.candidates ? model.candidates : [];
         this.child_id = model.child_id;
         this.spouse_id = model.spouse_id;
@@ -151,11 +153,13 @@ export class MemberPicker {
     async create_new_member() {
         let name = this.filter.trim();
         if (!name) return;
+        const new_gender = this.gender || this.new_spouse_gender;
+        if (this.what == 'spouse' && !['M', 'F'].includes(new_gender)) return;
         let member_ids = [];
         await this.api.call_server('members/member_by_name', { name: name })
             .then(response => { member_ids = response.member_ids });
         if (this.what == "spouse") {
-            this.api.call_server('members/create_spouse', { gender: this.gender, name: name})
+            this.api.call_server('members/create_spouse', { gender: new_gender, name: name})
                 .then(response => {
                     this.dialogController.ok({
                         member_id: response.member_id, new_member: response.member

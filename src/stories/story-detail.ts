@@ -4,7 +4,7 @@ import { MemberGateway } from '../services/gateway';
 import { User } from '../services/user';
 import { Theme } from '../services/theme';
 import { Misc } from '../services/misc';
-import { highlight } from '../services/dom_utils';
+import { highlight, normalize_keywords } from '../services/dom_utils';
 import { MemberList } from "../services/member_list";
 import { ArticleList } from '../services/article_list';
 import { Router } from 'aurelia-router';
@@ -33,6 +33,7 @@ export class StoryDetail {
     photo_idx = 0;
     source;
     restart_slides = 0;
+    private detail_request = 0;
     user;
     theme;
     show_photo: ShowPhoto;
@@ -145,7 +146,10 @@ export class StoryDetail {
     }
 
     async activate(params, config) {
-        this.keywords = params.keywords;
+        const request = ++this.detail_request;
+        this.has_associated_photos = false;
+        this.source = null;
+        this.keywords = normalize_keywords(params.keywords);
         this.search_type = params.search_type;
         this.advanced_search = params.search_type == 'advanced';
         let used_for = params.used_for
@@ -160,6 +164,7 @@ export class StoryDetail {
         let story_id = params.id;
         this.story_idx = this.story_list.findIndex(itm => itm == story_id)
         await this.update_topic_list();
+        if (request !== this.detail_request) return;
         this.story_type = (this.used_for == this.api.constants.story_type.STORY4TERM) ? 'term' : (this.used_for == this.api.constants.story_type.STORY4ELP) ? 'help' : 'story';
         this.get_story_details(story_id);
         let offset = this.misc.load(['story_slides_offset', story_id]);
@@ -168,9 +173,11 @@ export class StoryDetail {
     }
 
     get_story_details(story_id) {
+        const request = ++this.detail_request;
         let what = this.story_type == 'story' ? 'EVENT' : this.story_type == 'help' ? 'HELP' : 'TERM';
         this.api.getStoryDetail({ story_id: story_id })
             .then(response => {
+                if (request !== this.detail_request) return;
                 this.api.hit(what, story_id);
                 this.story = response.story;
                 this.user.editing_enabled(this.story.editing_ok);
@@ -210,9 +217,23 @@ export class StoryDetail {
                 this.ready_to_edit = true;
                 if (what == 'help') return;
                 if (this.new_story) return;
-                this.source = this.api.call_server_post('members/get_story_photo_list', { story_id: story_id, story_type: this.story_type });
-                this.source.then(response => this.has_associated_photos = response.photo_list.length > 0);
+                this.load_photo_strip(story_id);
             });
+    }
+
+    private load_photo_strip(story_id) {
+        const source = this.api.load_photo_strip('members/get_story_photo_list', {
+            story_id: story_id, story_type: this.story_type
+        }).catch(error => {
+            console.warn('Unable to load story photos', error);
+            return null;
+        });
+        this.source = source;
+        source.then(response => {
+            if (this.source === source) {
+                this.has_associated_photos = !!(response && Array.isArray(response.photo_list) && response.photo_list.length);
+            }
+        });
     }
 
     next_photo() {
@@ -270,7 +291,7 @@ export class StoryDetail {
                 .then(response => {
                     this.photos = response.photos;
                     this.has_associated_photos = response.photos.length > 0;
-                    this.source = this.api.call_server_post('members/get_story_photo_list', { story_id: this.story.story_id, story_type: this.story_type });
+                    this.load_photo_strip(this.story.story_id);
                     this.restart_slides = 1;
                 })
         });

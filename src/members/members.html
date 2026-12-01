@@ -4,7 +4,7 @@
         <div class="${theme.rtltr}">
             <div class="row">
                 <div class="col-md-10 col-md-offset-2">
-                    <div class="inputs-inline">
+                    <div class="inputs-inline members-actions">
                         <div id="members-filter" class="input-group">
                             <search-input value.bind="filter" placeholder="members.filter" height="38"
                                 help_topic="members-help"></search-input>
@@ -34,6 +34,19 @@
                                 <i class="far fa-plus-square"></i>
                                 ${'members.add-new-member' & t}
                             </a>
+                        </div>
+                        <div if.bind="user.editing && user.privileges.EDITOR && !caller_type" class="input-group" style="padding-top:16px;">
+                            <div class="btn-group dropdown members-export" aubs-dropdown="auto-close.bind: true">
+                                <button type="button" class="btn btn-basic btn-framed dropdown-toggle" aubs-dropdown-toggle>
+                                    <i class="fa fa-download" aria-hidden="true"></i>
+                                    ${theme.locale == 'he' ? 'שמור לקובץ' : 'Download'}
+                                    <span class="caret"></span>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-right">
+                                    <li><a href.bind="members_xlsx_url" download="members.xlsx">Excel (.xlsx)</a></li>
+                                    <li><a href.bind="members_csv_url" download="members.csv">CSV (.csv)</a></li>
+                                </ul>
+                            </div>
                         </div>
                         <div if.bind="caller_type" class="input-group" style="padding-top:16px;" class="input-gorup">
                             <button class="btn btn-success" click.trigger="save_member_group()">

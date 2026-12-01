@@ -79,13 +79,6 @@ export class ShowPhoto {
         }
 
         photo_ids = photo_ids.slice(start, start + width)
-        let addr = window.location.origin + window.location.pathname;
-        addr += `#/photos/${slide.photo_id}/*?`
-        let pids = photo_ids.map(pid => `photo_ids%5B%5D=${pid}`);
-        let s = pids.join('&') + '&pop_full_photo=true'
-        addr += s
-        //let shortcut = null;
-        this.misc.url_shortcut = addr;
         document.body.classList.add('black-overlay');
         this.dialog.open({
             viewModel: FullSizePhoto,

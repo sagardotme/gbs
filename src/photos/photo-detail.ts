@@ -5,14 +5,16 @@ import { MemberGateway } from '../services/gateway';
 import { User } from '../services/user';
 import { FullSizePhoto } from './full-size-photo';
 import { DialogService } from 'aurelia-dialog';
-import { highlight } from '../services/dom_utils';
+import { highlight, normalize_keywords } from '../services/dom_utils';
 import { MultiSelectSettings } from '../resources/elements/multi-select/multi-select';
 import { EventAggregator } from 'aurelia-event-aggregator';
+import { Theme } from '../services/theme';
  
 @autoinject()
 export class PhotoDetail {
     api;
     user;
+    theme: Theme;
     i18n;
     members;
     photos;
@@ -80,10 +82,11 @@ export class PhotoDetail {
     photo_loading = false;
     photo_request_token = 0;
 
-    constructor(api: MemberGateway, i18n: I18N, user: User, dialog: DialogService, router: Router, ea: EventAggregator) {
+    constructor(api: MemberGateway, i18n: I18N, user: User, dialog: DialogService, router: Router, ea: EventAggregator, theme: Theme) {
         this.api = api;
         this.i18n = i18n;
         this.user = user;
+        this.theme = theme;
         this.dialog = dialog;
         this.router = router;
         this.ea = ea;
@@ -107,7 +110,7 @@ export class PhotoDetail {
     }
 
     async activate(params, config) {
-        this.keywords = params.keywords;
+        this.keywords = normalize_keywords(params.keywords);
         this.photo_ids = params.photo_ids;
         this.advanced_search = params.search_type == 'advanced';
         this.what = params.what ? params.what : "";

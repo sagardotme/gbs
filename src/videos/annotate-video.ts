@@ -12,7 +12,7 @@ import {MultiSelectSettings} from '../resources/elements/multi-select/multi-sele
 import {EventAggregator} from 'aurelia-event-aggregator';
 import {MemberPicker} from "../members/member-picker";
 import {YtKeeper} from "../services/yt-keeper";
-import {highlight} from "../services/dom_utils";
+import {highlight, normalize_keywords} from "../services/dom_utils";
 
 class CuePoint {
     cue_id = 0;
@@ -132,7 +132,7 @@ export class AnnotateVideo {
 
     async activate(params, config) {
         this.stop_segment_tracking();
-        this.keywords = params.keywords;
+        this.keywords = normalize_keywords(params.keywords);
         this.advanced_search = params.search_type == 'advanced';
         this.video_id = params.video_id;
         this.member_id = params.member_id; //will highlight cuepoints with this member
@@ -239,7 +239,7 @@ export class AnnotateVideo {
                 }
                 this.video_date_str = response.video_date_str;
                 this.video_date_datespan = response.video_date_datespan;
-                this.chatroom_id = response.chatroom_id;
+                this.chatroom_id = this.video_story.chatroom_id;
                 this.init_selected_topics();
                 this.init_photographer();
                 this.undo_list = [];
@@ -567,6 +567,22 @@ export class AnnotateVideo {
             this.highlight_on = "highlight-on"
         }
         document.getElementById("word-highlighter").blur();
+    }
+
+    create_chatroom() {
+        if (!this.video_story || !this.video_story.story_id || this.video_story.story_id === 'new') return;
+        this.api.call_server('chats/add_chatroom', {
+            story_id: this.video_story.story_id,
+            new_chatroom_name: this.i18n.tr('user.chats')
+        }).then(data => {
+            if (data && data.chatroom_id) this.chatroom_id = data.chatroom_id;
+        });
+    }
+
+    chatroom_deleted() {
+        if (!this.video_story || !this.video_story.story_id || this.video_story.story_id === 'new') return;
+        this.api.call_server_post('chats/chatroom_deleted', {story_id: this.video_story.story_id});
+        this.chatroom_id = null;
     }
 
     get video_width() {

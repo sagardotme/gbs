@@ -5,6 +5,7 @@ import { I18N, TCustomAttribute } from 'aurelia-i18n';
 import { Misc } from '../services/misc';
 import { Theme } from '../services/theme';
 import * as download from 'downloadjs';
+import { absolute_share_url } from '../services/share-url';
 
 @autoinject
 export class MakeQRCode {
@@ -37,6 +38,7 @@ export class MakeQRCode {
         this.api.call_server_post('default/create_qrcode', {url: this.url, name: this.qrname})
         .then(response => {
             let download_url = response.download_url;
+            if (!download_url) return;
             download(download_url);
             this.controller.ok();
         });
@@ -67,8 +69,6 @@ export class MakeQRCode {
     }
 
     with_protocol(url) {
-        if (!url || /^https?:\/\//i.test(url)) return url;
-        if (url[0] == '/') return location.origin + url;
-        return 'https://' + url;
+        return absolute_share_url(url);
     }
 }

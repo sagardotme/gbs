@@ -81,7 +81,7 @@ export class StoryWindow {
         this.edit = model.edit;
         this.show = !model.edit;
         this.froala_config.key = this.theme.froala_key();
-        this.froala_config.language = this.story.language;
+        this.froala_config.language = this.theme.locale || this.story.language || 'he';
         this.images_hidden = this.hide_images()
     }
 

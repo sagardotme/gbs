@@ -32,12 +32,16 @@ export class Divorce {
             let child_rec;
             await this.member_list.get_member_by_id(mem_id).then((result) => {
                 child_rec = result;
-                if (child_rec.parent_ids.length != 2) this.dialogController.cancel();
+                if (!child_rec || !child_rec.parent_ids || child_rec.parent_ids.length != 2) return;
                 for (let mid of child_rec.parent_ids) {
                     if (mid != this.member_id)
                         this.spouse_id = mid;
                 }
             });
+            if (!this.spouse_id) {
+                this.dialogController.cancel();
+                return;
+            }
         }
         let member;
         let spouse;
@@ -51,6 +55,10 @@ export class Divorce {
             .then((result) => {
                 spouse = result;
             });
+        if (!member || !spouse) {
+            this.dialogController.cancel();
+            return;
+        }
         this.member_name = member.first_name;
         this.spouse_name = spouse.first_name;
     }

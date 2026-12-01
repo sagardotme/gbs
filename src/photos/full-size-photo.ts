@@ -9,12 +9,13 @@ import { MemberPicker } from "../members/member-picker";
 import { ArticlePicker } from "../articles/article-picker";
 import environment from "../environment";
 import { EventAggregator } from 'aurelia-event-aggregator';
-import { copy_to_clipboard } from "../services/dom_utils";
+import { copy_link_to_clipboard } from "../services/dom_utils";
 import { I18N } from 'aurelia-i18n';
 import { FaceInfo } from './face-info';
 import { QrPhoto } from './qr-photo';
 import * as toastr from 'toastr';
 import { Popup } from '../services/popups';
+import { absolute_share_url } from '../services/share-url';
 
 let THIS;
 
@@ -41,6 +42,8 @@ export class FullSizePhoto {
     photo_info = { name: "", photo_date_str: "", photo_date_datespan: 0, photographer: "", photographer_known: true };
     router;
     highlighting = false;
+    selected_touch_face = null;
+    private face_touch_start = null;
     eventAggregator;
     marking_face_active = false;
     i18n;
@@ -448,6 +451,7 @@ export class FullSizePhoto {
         this.topic_names = model.topic_names;
         this.baseURL = environment.baseURL;
         this.photo_url = model.photo_url;
+        this.update_active_photo_share_url();
         document.addEventListener('keyup', this.keypress_handler);
 
         // On mobile, tag the dialog container to take full viewport
@@ -464,6 +468,8 @@ export class FullSizePhoto {
     }
 
     deactivate() {
+        this.misc.active_photo_share_url = null;
+        this.misc.url_shortcut = null;
         this.theme.hide_title = false;
         document.removeEventListener('keyup', this.keypress_handler);
         if (this.resize_handler) {
@@ -633,6 +639,8 @@ export class FullSizePhoto {
     }
 
     get_faces(photo_id) {
+        this.selected_touch_face = null;
+        this.face_touch_start = null;
         this.faces = [];
         this.faces_already_identified = new Set();
         this.api.call_server('photos/get_faces', { photo_id: photo_id })
@@ -885,12 +893,26 @@ export class FullSizePhoto {
 
     copy_photo_url(event) {
         event.stopPropagation();
+        const target = this.misc.active_photo_share_url;
+        if (!target) {
+            toastr.error(this.i18n.tr('user.sharing.copy-link-failed'));
+            return false;
+        }
+        if (this.misc.url_shortcut_target !== target || !this.misc.url_shortcut) {
+            this.misc.url_shortcut = target;
+            toastr.info(this.i18n.tr('user.sharing.preparing-link'));
+            return false;
+        }
         let src = this.slide[this.slide.side].src;
-        let photo_id = this.slide[this.slide.side].photo_id;
-        copy_to_clipboard(src);
-        this.user.set_photo_link(src, photo_id);
-        let msg = this.i18n.tr('user.sharing.photo-link-copied');
-        toastr.success(msg)
+        let photo_id = this.get_current_photo_id();
+        copy_link_to_clipboard(this.misc.url_shortcut).then(copied => {
+            if (!copied) {
+                toastr.error(this.i18n.tr('user.sharing.copy-link-failed'));
+                return;
+            }
+            this.user.set_photo_link(src, photo_id);
+            toastr.success(this.i18n.tr('user.sharing.photo-link-copied'));
+        });
         return false;
     }
 
@@ -914,6 +936,7 @@ export class FullSizePhoto {
         this.reset_zoom();
         
         this.slide.side = (this.slide.side == 'front') ? 'back' : 'front';
+        this.update_active_photo_share_url();
         // Show circles after 1 second (will be triggered by image_loaded, but ensure it happens)
         // image_loaded will handle the delay and wait for image to render
         return false;
@@ -930,6 +953,40 @@ export class FullSizePhoto {
             return;
         }
         this.assign_article(article);
+    }
+
+    start_face_touch(face, event) {
+        if (this.user.editing || event.touches.length !== 1) {
+            this.face_touch_start = null;
+            return true;
+        }
+        const touch = event.touches[0];
+        this.face_touch_start = { face: face, id: touch.identifier, x: touch.clientX, y: touch.clientY };
+        return true;
+    }
+
+    end_face_touch(face, event) {
+        const start = this.face_touch_start;
+        this.face_touch_start = null;
+        if (this.user.editing || !start || start.face !== face || event.touches.length ||
+            event.changedTouches.length !== 1 || this.is_zooming || this.is_panning) return true;
+        const touch = event.changedTouches[0];
+        if (touch.identifier !== start.id || Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > 10) return true;
+        event.preventDefault();
+        event.stopPropagation();
+        if (this.selected_touch_face === face) {
+            this.selected_touch_face = null;
+            if (face.article_id) this.jump_to_article(face.article_id);
+            else if (face.member_id) this.jump_to_member(face.member_id);
+        } else {
+            this.selected_touch_face = face;
+        }
+        return false;
+    }
+
+    cancel_face_touch() {
+        this.face_touch_start = null;
+        return true;
     }
 
     handle_face(face, event, index) {
@@ -1121,6 +1178,7 @@ export class FullSizePhoto {
     }
 
     mark_face(event) {
+        this.selected_touch_face = null;
         if (this.fullscreen_mode) {
             let width = this.theme.width;
             if (event.offsetX < width / 4) {
@@ -1313,6 +1371,7 @@ export class FullSizePhoto {
     }
 
     public toggle_highlighting(event) {
+        this.selected_touch_face = null;
         this.highlighting = !this.highlighting;
         if (event)
             event.stopPropagation();
@@ -1427,25 +1486,42 @@ export class FullSizePhoto {
         return false;
     }
 
+    private get_photo_share_url() {
+        const photo_id = this.get_current_photo_id();
+        const photo_ids = this.list_of_ids
+            ? this.slide_list
+            : (this.slide_list || []).map(slide => slide.photo_id);
+        const hash = this.router.generate('photo-detail', {
+            id: photo_id, keywords: '', photo_ids: photo_ids, pop_full_photo: true
+        });
+        return `${location.pathname}${hash}`;
+    }
+
+    private update_active_photo_share_url() {
+        this.misc.active_photo_share_url = this.get_current_photo_id()
+            ? absolute_share_url(this.get_photo_share_url()) : null;
+        this.misc.url_shortcut = this.misc.active_photo_share_url;
+    }
+
     async share_on_facebook(event) {
         event.stopPropagation();
         let card_url;
+        let photo_id = this.get_current_photo_id();
+        if (!photo_id) return;
+        let url = this.get_photo_share_url();
         let img_src = this.slide[this.slide.side].src;
-        let photo_id = this.slide[this.slide.side].photo_id;
         await this.api.call_server_post('photos/get_padded_photo_url', { photo_url: img_src, photo_id: photo_id }) //photo_url is deprecated
             .then(response => img_src = response.padded_photo_url);
         let title = this.i18n.tr('app-title');
         let description = this.photo_info.name;
-        let hash = (this.photo_url) ? this.photo_url : location.hash;
-        let url = `${location.pathname}${hash}`;
         let current_url;
         await this.api.call_server_post('default/get_shortcut', { url: url })
             .then(response => {
-                let base_url = `${location.host}`;
-                if (base_url == "localhost:9000") {
+                let base_url = location.origin;
+                if (location.host == "localhost:9000") {
                     base_url = environment.baseURL;  //for the development system
                 }
-                current_url = base_url + response.shortcut;
+                current_url = absolute_share_url(response.shortcut, base_url);
             });
         await this.api.call_server_post('default/make_fb_card',
             { img_src: img_src, url: current_url, title: title, description: description })
@@ -1453,7 +1529,7 @@ export class FullSizePhoto {
                 card_url = response.card_url;
                 // copy_to_clipboard(card_url);
             });
-        let href = `https://facebook.com/sharer/sharer.php?u=${card_url}&t=${title}`;
+        let href = `https://facebook.com/sharer/sharer.php?u=${encodeURIComponent(card_url)}&t=${encodeURIComponent(title)}`;
         let width = this.theme.width;
         let left = width - 526 - 200;
         this.popup.popup('SHARER', href, `height=600,width=526,left=${left},top=100`);
@@ -1472,8 +1548,10 @@ export class FullSizePhoto {
     }
 
     async create_qr_photo(event) {
-        let photo_id = this.slide[this.slide.side].photo_id;
-        let url = `${location.pathname}${location.hash}`;
+        if (event) event.stopPropagation();
+        let photo_id = this.get_current_photo_id();
+        if (!photo_id) return;
+        let url = this.get_photo_share_url();
         let current_url;
         await this.api.call_server_post('default/get_shortcut', { url: url })
             .then(response => {
@@ -1481,8 +1559,7 @@ export class FullSizePhoto {
                 if (location.host == "localhost:9000") {
                     base_url = environment.baseURL;  //for the development system
                 }
-                base_url = base_url.replace(/\/$/, '');
-                current_url = base_url + response.shortcut;
+                current_url = absolute_share_url(response.shortcut, base_url);
             });
         this.dialogService.open({
             viewModel: QrPhoto,
@@ -1514,6 +1591,7 @@ export class FullSizePhoto {
         this.slide = this.normalize_slide(this.slide_list[idx]);
         let pid = this.slide.photo_id;
         this.curr_photo_id = pid;
+        this.update_active_photo_share_url();
         this.get_faces(pid);
         this.get_articles(pid);
         this.get_photo_info(pid);
@@ -1536,6 +1614,7 @@ export class FullSizePhoto {
                 p.height = response.height;
                 this.slide.has_story_text = response.has_story_text;
                 this.model.has_map = response.longitude != null;
+                this.update_active_photo_share_url();
                 this.calc_percents();
             })
     }
@@ -1815,6 +1894,7 @@ export class FullSizePhoto {
     open_photo_detail(event) {
         event.stopPropagation();
         if (this.is_current_detail_page_photo()) {
+            this.dialogController.ok();
             return false;
         }
         const currentPhotoId = this.get_current_photo_id();
@@ -1886,9 +1966,6 @@ export class FullSizePhoto {
         'user.editing'
     )
     get show_photo_detail_button() {
-        if (this.is_current_detail_page_photo()) {
-            return false;
-        }
         return !!this.get_current_photo_id() && this.current_photo_has_detail();
     }
 

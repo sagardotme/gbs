@@ -86,7 +86,7 @@
                             <div style="padding-right:0" if.bind="! (map_visible && (user.editing || marked))">
                                 <div if.bind="! user.editing" class="row photo-story">
                                     <div class="fr-view" dir="${story_dir}">
-                                        <div class="${theme.font_size}" id="photo-story">
+                                        <div class="${theme.font_size} reading-content" id="photo-story">
                                             <!--style="position:relative;height:70vh;margin-right:16px;overflow:auto;"-->
                                             <p class="${story_dir} ${highlight_on}">
                                                 <compose if.bind="photo_story && photo_story.story_text"
